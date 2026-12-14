@@ -1,0 +1,144 @@
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  networks:
+    - backend
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  deploy:
+    resources:
+      limits:
+        cpus: "0.50"
+        memory: 256M
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 30s
+
+services:
+  user-service:
+    <<: *service-defaults
+    image: ecommerce-user-service:1.0.0
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      MONGODB_URI: ${USER_MONGODB_URI:?USER_MONGODB_URI is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+    healthcheck:
+      <<: *healthcheck-defaults
+      test:
+        - CMD
+        - wget
+        - -qO-
+        - http://127.0.0.1:3001/health/ready
+
+  product-service:
+    <<: *service-defaults
+    image: ecommerce-product-service:1.0.0
+    environment:
+      NODE_ENV: production
+      PORT: 3002
+      MONGODB_URI: ${PRODUCT_MONGODB_URI:?PRODUCT_MONGODB_URI is required}
+    healthcheck:
+      <<: *healthcheck-defaults
+      test:
+        - CMD
+        - wget
+        - -qO-
+        - http://127.0.0.1:3002/health/ready
+
+  cart-service:
+    <<: *service-defaults
+    image: ecommerce-cart-service:1.0.0
+    environment:
+      NODE_ENV: production
+      PORT: 3003
+      MONGODB_URI: ${CART_MONGODB_URI:?CART_MONGODB_URI is required}
+      PRODUCT_SERVICE_URL: http://product-service:3002
+    depends_on:
+      product-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-defaults
+      test:
+        - CMD
+        - wget
+        - -qO-
+        - http://127.0.0.1:3003/health/ready
+
+  order-service:
+    <<: *service-defaults
+    image: ecommerce-order-service:1.0.0
+    environment:
+      NODE_ENV: production
+      PORT: 3004
+      MONGODB_URI: ${ORDER_MONGODB_URI:?ORDER_MONGODB_URI is required}
+      USER_SERVICE_URL: http://user-service:3001
+      PRODUCT_SERVICE_URL: http://product-service:3002
+      CART_SERVICE_URL: http://cart-service:3003
+    depends_on:
+      user-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      cart-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-defaults
+      test:
+        - CMD
+        - wget
+        - -qO-
+        - http://127.0.0.1:3004/health/ready
+
+  frontend:
+    <<: *service-defaults
+    image: ecommerce-frontend:1.0.0
+    tmpfs:
+      - /tmp:mode=1777
+      - /var/cache/nginx:uid=101,gid=101,mode=0755
+      - /var/run:uid=101,gid=101,mode=0755
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -qO-
+        - http://127.0.0.1:8080/health/ready
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    networks:
+      - backend
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      user-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      cart-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+
+networks:
+  backend:
+    driver: bridge
