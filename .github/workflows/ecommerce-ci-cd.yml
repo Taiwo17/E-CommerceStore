@@ -1,4 +1,6 @@
-name: E-Commerce Store CI
+
+name: E-Commerce Store CI/CD
+
 on:
   pull_request:
     branches:
@@ -6,18 +8,23 @@ on:
   push:
     branches:
       - main
+
 permissions:
   contents: read
+
 concurrency:
   group: ecommerce-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   # ----------------------------------------
-  # CI: Build and scan all Docker images
+  # CI: Build all Docker images on pull requests
   # ----------------------------------------
   build:
+    if: github.event_name == 'pull_request'
     name: Build - ${{ matrix.image }}
     runs-on: ubuntu-latest
+
     strategy:
       fail-fast: false
       matrix:
@@ -34,11 +41,14 @@ jobs:
             context: ./backend/cart-service
           - image: ecommerce-order-service
             context: ./backend/order-service
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
       - name: Build Docker image
         uses: docker/build-push-action@v6
         with:
@@ -46,3 +56,60 @@ jobs:
           push: false
           load: true
           tags: ${{ matrix.image }}:ci
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # ----------------------------------------
+  # CD: Build and publish images to Amazon ECR
+  # ----------------------------------------
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Publish - ${{ matrix.image }}
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ecommerce-frontend
+            context: ./frontend
+          - image: ecommerce-gateway
+            context: ./nginx
+          - image: ecommerce-user-service
+            context: ./backend/user-service
+          - image: ecommerce-product-service
+            context: ./backend/product-service
+          - image: ecommerce-cart-service
+            context: ./backend/cart-service
+          - image: ecommerce-order-service
+            context: ./backend/order-service
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-north-1
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.login-ecr.outputs.registry }}/ecommerce-store-dev/${{ matrix.image }}:${{ github.sha }}-${{ github.run_attempt }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
