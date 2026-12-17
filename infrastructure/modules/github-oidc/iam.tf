@@ -18,8 +18,8 @@ resource "aws_iam_role" "github_actions" {
 
         StringLike = {
           "token.actions.githubusercontent.com:sub" = [
-            "repo:taiwo17/E-CommerceStore:ref:refs/heads/feature/*",
-            "repo:taiwo17/E-CommerceStore:ref:refs/heads/main"
+            "repo:Taiwo17@62107703/E-CommerceStore@1493292145:ref:refs/heads/feature/*",
+            "repo:Taiwo17@62107703/E-CommerceStore@1493292145:ref:refs/heads/main"
           ]
         }
       }
@@ -53,6 +53,7 @@ resource "aws_iam_role_policy" "github_actions_ecr" {
         Effect = "Allow"
         Action = [
           "ecr:BatchCheckLayerAvailability",
+          "ecr:BatchGetImage",
           "ecr:CompleteLayerUpload",
           "ecr:InitiateLayerUpload",
           "ecr:PutImage",
