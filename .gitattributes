@@ -10,3 +10,7 @@
 # Repository configuration
 .gitignore text eol=lf
 .gitattributes text eol=lf
+
+# Docker and Nginx configuration
+Dockerfile text eol=lf
+*.conf text eol=lf
