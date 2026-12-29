@@ -1,0 +1,60 @@
+{{- range $name, $component := .Values.components }}
+{{- if $component.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ecommerce-store.componentName" (dict "root" $ "component" $name) }}
+  labels:
+    {{- include "ecommerce-store.componentLabels" (dict "root" $ "component" $name) | nindent 4 }}
+spec:
+  replicas: {{ $component.replicas }}
+  selector:
+    matchLabels:
+      {{- include "ecommerce-store.componentSelectorLabels" (dict "root" $ "component" $name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ecommerce-store.componentSelectorLabels" (dict "root" $ "component" $name) | nindent 8 }}
+    spec:
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      serviceAccountName: {{ include "ecommerce-store.serviceAccountName" $ }}
+      automountServiceAccountToken: {{ $.Values.serviceAccount.automount }}
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: "{{ required (printf "components.%s.image.repository is required" $name) $component.image.repository }}:{{ required (printf "components.%s.image.tag is required" $name) $component.image.tag }}"
+          imagePullPolicy: {{ $component.image.pullPolicy }}
+          securityContext:
+            {{- $securityContext := mergeOverwrite (deepCopy $.Values.containerSecurityContext) (default dict $component.securityContext) }}
+            {{- toYaml $securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ $component.containerPort }}
+              protocol: TCP
+          {{- with $component.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $component.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $component.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $component.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $component.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}
+{{- end }}

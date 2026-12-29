@@ -1,0 +1,20 @@
+{{- range $name, $component := .Values.components }}
+{{- if $component.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ecommerce-store.componentName" (dict "root" $ "component" $name) }}
+  labels:
+    {{- include "ecommerce-store.componentLabels" (dict "root" $ "component" $name) | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ $component.servicePort }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "ecommerce-store.componentSelectorLabels" (dict "root" $ "component" $name) | nindent 4 }}
+{{- end }}
+{{- end }}
