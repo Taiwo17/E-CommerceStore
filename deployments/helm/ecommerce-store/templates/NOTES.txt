@@ -1,0 +1,37 @@
+E-CommerceStore has been installed.
+
+Components:
+{{- range $name, $component := .Values.components }}
+{{- if $component.enabled }}
+  - {{ $name }}
+{{- end }}
+{{- end }}
+
+Gateway Service:
+  gateway:80
+
+Check application resources:
+  kubectl get deployments,services -n {{ .Release.Namespace }}
+
+Check application Pods:
+  kubectl get pods -n {{ .Release.Namespace }}
+
+Check application logs:
+  kubectl logs -n {{ .Release.Namespace }} deployment/gateway
+
+Test gateway health:
+  kubectl run gateway-test --rm -it --restart=Never \
+    --image=busybox:1.37 -- wget -qO- http://gateway:80/health/live
+
+{{- if .Values.ingress.enabled }}
+
+Ingress is enabled.
+Check its status:
+  kubectl get ingress -n {{ .Release.Namespace }}
+
+{{- else }}
+
+Ingress is currently disabled.
+External access has not been configured.
+
+{{- end }}
