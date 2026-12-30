@@ -17,32 +17,32 @@ spec:
           user-service:
             image:
               repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-user-service
-              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-5"
+              tag: "8cf03336d3570f98f9b328ba8869c68a274b88ce-1"
 
           product-service:
             image:
               repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-product-service
-              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-5"
+              tag: "8cf03336d3570f98f9b328ba8869c68a274b88ce-1"
 
           cart-service:
             image:
               repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-cart-service
-              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-5"
+              tag: "8cf03336d3570f98f9b328ba8869c68a274b88ce-1"
 
           order-service:
             image:
               repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-order-service
-              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-5"
+              tag: "8cf03336d3570f98f9b328ba8869c68a274b88ce-1"
 
           frontend:
             image:
               repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-frontend
-              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-5"
+              tag: "8cf03336d3570f98f9b328ba8869c68a274b88ce-1"
 
           gateway:
             image:
               repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-gateway
-              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-5"
+              tag: "8cf03336d3570f98f9b328ba8869c68a274b88ce-1"
 
   destination:
     server: https://kubernetes.default.svc
