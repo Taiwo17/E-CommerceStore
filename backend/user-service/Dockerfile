@@ -62,7 +62,7 @@ COPY --from=builder --chown=node:node \
     /app/middleware ./middleware
 
 # Run as non-root user
-USER node
+USER 1000:1000
 
 # Application port
 EXPOSE 3001
