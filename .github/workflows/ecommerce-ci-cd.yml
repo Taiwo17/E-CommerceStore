@@ -1,115 +1,155 @@
 
-name: E-Commerce Store CI/CD
+    name: E-Commerce Store CI/CD
 
-on:
-  pull_request:
-    branches:
-      - main
-  push:
-    branches:
-      - main
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ecommerce-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-jobs:
-  # ----------------------------------------
-  # CI: Build all Docker images on pull requests
-  # ----------------------------------------
-  build:
-    if: github.event_name == 'pull_request'
-    name: Build - ${{ matrix.image }}
-    runs-on: ubuntu-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: ecommerce-frontend
-            context: ./frontend
-          - image: ecommerce-gateway
-            context: ./nginx
-          - image: ecommerce-user-service
-            context: ./backend/user-service
-          - image: ecommerce-product-service
-            context: ./backend/product-service
-          - image: ecommerce-cart-service
-            context: ./backend/cart-service
-          - image: ecommerce-order-service
-            context: ./backend/order-service
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ matrix.context }}
-          push: false
-          load: true
-          tags: ${{ matrix.image }}:ci
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
-
-  # ----------------------------------------
-  # CD: Build and publish images to Amazon ECR
-  # ----------------------------------------
-  publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    name: Publish - ${{ matrix.image }}
-    runs-on: ubuntu-latest
+    on:
+      pull_request:
+        branches:
+          - main
+      push:
+        branches:
+          - main
+          - feature/helm-argocd-gitops
 
     permissions:
       contents: read
-      id-token: write
 
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: ecommerce-frontend
-            context: ./frontend
-          - image: ecommerce-gateway
-            context: ./nginx
-          - image: ecommerce-user-service
-            context: ./backend/user-service
-          - image: ecommerce-product-service
-            context: ./backend/product-service
-          - image: ecommerce-cart-service
-            context: ./backend/cart-service
-          - image: ecommerce-order-service
-            context: ./backend/order-service
+    concurrency:
+      group: ecommerce-ci-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    jobs:
+      # ----------------------------------------
+      # CI: Build all Docker images on pull requests
+      # ----------------------------------------
+      build:
+        if: github.event_name == 'pull_request'
+        name: Build - ${{ matrix.image }}
+        runs-on: ubuntu-latest
 
-      - name: Configure AWS credentials using OIDC
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: eu-north-1
+        strategy:
+          fail-fast: false
+          matrix:
+            include:
+              - image: ecommerce-frontend
+                context: ./frontend
+              - image: ecommerce-gateway
+                context: ./nginx
+              - image: ecommerce-user-service
+                context: ./backend/user-service
+              - image: ecommerce-product-service
+                context: ./backend/product-service
+              - image: ecommerce-cart-service
+                context: ./backend/cart-service
+              - image: ecommerce-order-service
+                context: ./backend/order-service
 
-      - name: Log in to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
+        steps:
+          - name: Checkout repository
+            uses: actions/checkout@v4 
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+          - name: Set up Docker Buildx
+            uses: docker/setup-buildx-action@v3
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ matrix.context }}
-          push: true
-          tags: ${{ steps.login-ecr.outputs.registry }}/ecommerce-store-dev/${{ matrix.image }}:${{ github.sha }}-${{ github.run_attempt }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          - name: Build Docker image
+            uses: docker/build-push-action@v6
+            with:
+              context: ${{ matrix.context }}
+              push: false
+              load: true
+              tags: ${{ matrix.image }}:ci
+              cache-from: type=gha,scope=${{ matrix.image }}
+              cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      
+      diagnose-oidc:
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/helm-argocd-gitops'
+
+        name: Diagnose GitHub OIDC
+        runs-on: ubuntu-latest
+
+        permissions:
+          contents: read
+          id-token: write
+
+        steps:
+          - name: Diagnose GitHub OIDC claims
+            shell: bash
+            run: |
+              TOKEN=$(curl -fsS \
+                -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+                | jq -er '.value')
+
+              python3 -c '
+              import sys, json, base64
+              token = sys.stdin.read().strip()
+              payload = token.split(".")[1]
+              payload += "=" * (-len(payload) % 4)
+              claims = json.loads(base64.urlsafe_b64decode(payload))
+
+              keys = [
+                  "iss", "aud", "sub", "repository",
+                  "repository_id", "repository_owner_id", "ref"
+              ]
+
+              print(json.dumps(
+                  {k: claims.get(k) for k in keys},
+                  indent=2
+              ))
+              ' <<< "$TOKEN"
+      
+      # ----------------------------------------
+      # CD: Build and publish images to Amazon ECR
+      # ----------------------------------------
+      publish:
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        name: Publish - ${{ matrix.image }}
+        runs-on: ubuntu-latest
+
+        permissions:
+          contents: read
+          id-token: write
+
+        strategy:
+          fail-fast: false
+          matrix:
+            include:
+              - image: ecommerce-frontend
+                context: ./frontend
+              - image: ecommerce-gateway
+                context: ./nginx
+              - image: ecommerce-user-service
+                context: ./backend/user-service
+              - image: ecommerce-product-service
+                context: ./backend/product-service
+              - image: ecommerce-cart-service
+                context: ./backend/cart-service
+              - image: ecommerce-order-service
+                context: ./backend/order-service
+
+        steps:
+          - name: Checkout repository
+            uses: actions/checkout@v4
+
+          - name: Configure AWS credentials using OIDC
+            uses: aws-actions/configure-aws-credentials@v4
+            with:
+              role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+              aws-region: eu-north-1
+
+          - name: Log in to Amazon ECR
+            id: login-ecr
+            uses: aws-actions/amazon-ecr-login@v2
+
+          - name: Set up Docker Buildx
+            uses: docker/setup-buildx-action@v3
+
+          - name: Build and push Docker image
+            uses: docker/build-push-action@v6
+            with:
+              context: ${{ matrix.context }}
+              push: true
+              tags: ${{ steps.login-ecr.outputs.registry }}/ecommerce-store-dev/${{ matrix.image }}:${{ github.sha }}-${{ github.run_attempt }}
+              cache-from: type=gha,scope=${{ matrix.image }}
+              cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          
+          
