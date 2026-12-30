@@ -1,0 +1,56 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ecommerce-store
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/Taiwo17/E-CommerceStore.git
+    targetRevision: feature/helm-argocd-gitops
+    path: deployments/helm/ecommerce-store
+
+    helm:
+      values: |
+        components:
+          user-service:
+            image:
+              repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-user-service
+              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-4"
+
+          product-service:
+            image:
+              repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-product-service
+              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-4"
+
+          cart-service:
+            image:
+              repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-cart-service
+              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-4"
+
+          order-service:
+            image:
+              repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-order-service
+              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-4"
+
+          frontend:
+            image:
+              repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-frontend
+              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-4"
+
+          gateway:
+            image:
+              repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-gateway
+              tag: "2b0f05a285962ccb668608bc6418d3a9512603af-4"
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ecommerce-store
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
