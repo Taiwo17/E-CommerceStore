@@ -8,7 +8,7 @@ spec:
 
   source:
     repoURL: https://github.com/Taiwo17/E-CommerceStore.git
-    targetRevision: feature/helm-argocd-gitops
+    targetRevision: main
     path: deployments/helm/ecommerce-store
 
     helm:
@@ -42,7 +42,7 @@ spec:
           gateway:
             image:
               repository: 824892928800.dkr.ecr.eu-north-1.amazonaws.com/ecommerce-store-dev/ecommerce-gateway
-              tag: "8cf03336d3570f98f9b328ba8869c68a274b88ce-1"
+              tag: "4d7d3e70dabd7e5319c3458c52fa08db28775daf-1"
 
   destination:
     server: https://kubernetes.default.svc
