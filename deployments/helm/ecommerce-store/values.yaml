@@ -269,7 +269,7 @@ components:
 
 # External access is through the gateway only.
 ingress:
-  enabled: false
+  enabled: true
   className: alb
   annotations:
     alb.ingress.kubernetes.io/scheme: internet-facing
