@@ -16,6 +16,8 @@ module "eks" {
   vpc_id             = module.vpc.vpc_id
   private_subnet_ids = module.vpc.private_subnet_ids
 
+  node_desired_size = 3
+
   cluster_endpoint_private_access = true
   cluster_endpoint_public_access  = true
 
